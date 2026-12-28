@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>오늘기운 운세와 사주</title>
+<meta name="claude:search" content="생일을 넣으면 나와 닮은 3D 캐릭터가 나오고, 오늘의 운세와 올해 운세, 사주를 짧은 한 줄과 점수로 보여주는 한국어 운세 앱. 떠 있는 버튼을 누르면 AI 상담 챗봇이 고민, 연애, 돈, 날짜, 친구와의 궁합 질문에 대화로 답한다. 파스텔 배경에 통통한 글씨체와 점토 인형 같은 캐릭터가 특징이다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="생일만 넣으면 오늘 내 기운이 나와요. 궁금한 건 구슬이한테 물어보세요.">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="form">
+  <div class="pile" id="pile" aria-hidden="true"></div>
+  <div class="copy">
+    <h1>오늘 내 기운은<br>어떤 녀석일까?</h1>
+    <p class="lead">생일만 넣으면 나랑 똑 닮은 친구가 나와요.</p>
+    <form id="entry" novalidate autocomplete="off">
+      <label for="birth">생년월일 <small>양력</small></label>
+      <input id="birth" class="big" type="text" inputmode="numeric" placeholder="1995.05.20" maxlength="14" aria-describedby="birthMsg">
+      <p id="birthMsg" class="msg" role="alert"></p>
+      <details id="more">
+        <summary>이름, 시간, 성별도 넣을래요 <small>사주까지 볼 때</small></summary>
+        <div class="extra">
+          <div><label for="name">이름</label><input id="name" type="text" maxlength="10" placeholder="별명도 좋아요"></div>
+          <div><label for="time">태어난 시간</label><input id="time" type="time"></div>
+          <div class="seg" role="radiogroup" aria-label="성별">
+            <label><input type="radio" name="sex" id="sexF" value="f"><span>여성</span></label>
+            <label><input type="radio" name="sex" id="sexM" value="m"><span>남성</span></label>
+            <label><input type="radio" name="sex" id="sexN" value="" checked><span>패스</span></label>
+          </div>
+        </div>
+      </details>
+      <button class="cta" id="go" type="submit">내 기운 뽑기</button>
+    </form>
+  </div>
+</main>
+
+<section id="loading" hidden aria-live="polite">
+  <img id="spin" alt="">
+  <i class="floor"></i>
+  <p id="spinText"></p>
+</section>
+
+<div id="result" hidden></div>
+
+<button id="fab" type="button" aria-expanded="false" aria-controls="chat"><span id="fabHint">궁금한 거 있어요?</span><img id="fabImg" alt="상담 봇 구슬이 열기"></button>
+<section id="chat" role="dialog" aria-label="상담 봇 구슬이" hidden>
+  <header><img id="botFace" alt=""><div><b>구슬이</b><span id="botRole">운세 전용 챗봇</span></div><button id="chatClose" type="button" aria-label="채팅 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div id="log" role="log" aria-live="polite" tabindex="0"></div>
+  <div id="chips"></div>
+  <button id="myAi" type="button" hidden>내 ChatGPT, Claude, Gemini로 더 깊게 묻기</button>
+  <form id="ask"><label class="sr" for="q">질문 입력</label><input id="q" type="text" maxlength="200" placeholder="고민을 편하게 적어보세요" autocomplete="off" enterkeyhint="send"><button type="submit" aria-label="보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.500 11.500L12 5l6.500 6.500"/></svg></button></form>
+</section>
+
+<dialog id="share" aria-label="자랑하기">
+  <img id="shareImg" alt="오늘의 운세 카드">
+  <p id="shareTip">저장이 안 되면 이미지를 길게 눌러보세요.</p>
+  <div><a class="cta" id="shareSave" download="today-giun.png">이미지 저장</a><button class="line" id="shareClose" type="button">닫기</button></div>
+</dialog>
+
+<script src="./sprites.js"></script>
+<script src="./saju.js"></script>
+<script src="./texts.js"></script>
+<script src="./fortune.js"></script>
+<script src="./bot.js"></script>
+<script src="./ai.js"></script>
+<script src="./app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
