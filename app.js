@@ -1,5 +1,5 @@
 {
-  const APP_VERSION = '2.2.0', KEY = 'giun.v2', OLD = 'gyeol.v1';
+  const APP_VERSION = '2.4.0', KEY = 'giun.v2', OLD = 'gyeol.v1';
   const $ = s => document.querySelector(s), { josa } = Fortune, calm = matchMedia('(prefers-reduced-motion: reduce)');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pic = (k, m = 1) => 'data:image/webp;base64,' + SPRITES[k + '-' + m];
@@ -74,7 +74,7 @@
   function render() {
     const k = chart.day.s, me = T.type[k], who = profile.name ? esc(profile.name) + '님은' : '나는'; paint(BG[k]);
     $('#result').innerHTML = `
-    <section class="hero"><p class="chip">${today.m}월 ${today.d}일, ${who} ${me.full}</p><h1>${day.title}</h1>
+    <section class="hero"><button id="shareTop" type="button" data-do="share" aria-label="공유하기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button><p class="chip">${today.m}월 ${today.d}일, ${who} ${me.full}</p><h1>${day.title}</h1>
       <div class="doll"><button type="button" id="doll" aria-label="${me.n} 캐릭터 콕 찌르기">${img(k, day.level)}</button><i class="floor"></i><div class="star">${star(day.total)}</div></div>
       <p class="say">${day.body}</p><div class="act"><button class="cta" type="button" data-do="share">자랑하기</button><button class="line" type="button" data-do="edit">다시 뽑기</button></div></section>
     <section class="band"><h2>오늘의 운세</h2><p>누르면 구슬이가 더 자세히 알려줘요.</p>
@@ -121,21 +121,55 @@
   let shareURL = '', shareBlob = null, downloads = null;
   /* claude.ai 페이지에서는 링크로 저장할 수 없어서 전용 기능을 쓴다. 그것도 안 되면 길게 눌러 저장한다 */
   if (window.claude) { $('#shareSave').hidden = true; Promise.resolve().then(() => window.claude.use('downloads')).then(d => { downloads = d; $('#shareSave').hidden = !d; }).catch(() => {}); }
+  /* 카톡 같은 앱 안의 브라우저는 파일 저장을 막는다. 카톡은 기본 브라우저로 열어서 저장하고, 나머지는 길게 눌러 저장한다 */
+  const UA = navigator.userAgent, KAKAO = /KAKAOTALK/i.test(UA), INAPP = KAKAO || /Instagram|FBAN|FBAV|NAVER\(|Line\/|DaumApps|; wv\)/i.test(UA);
+  const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), tip = t => { $('#shareTip').textContent = t; };
   $('#shareSave').addEventListener('click', async e => {
-    if (!window.claude) return; e.preventDefault(); const tip = $('#shareTip');
-    try { await downloads.save({ filename: 'today-giun.png', data: shareBlob }); tip.textContent = '저장했어요!'; } catch (err) { tip.textContent = err?.code === 'declined' ? '저장을 취소했어요.' : '저장이 안 되면 이미지를 길게 누르거나 오른쪽 클릭해 보세요.'; }
+    if (window.claude) {
+      e.preventDefault();
+      try { await downloads.save({ filename: 'today-giun.png', data: shareBlob }); tip('저장했어요!'); } catch (err) { tip(err?.code === 'declined' ? '저장을 취소했어요.' : '저장이 안 되면 이미지를 길게 누르거나 오른쪽 클릭해 보세요.'); }
+    } else if (KAKAO) setTimeout(() => { if (!document.hidden) tip('브라우저가 안 열리면 이미지를 길게 누르거나, 카톡 메뉴에서 ‘다른 브라우저로 열기’를 눌러주세요.'); }, 1800);
+    else if (IOS) {
+      /* 아이폰은 링크로 저장하면 사진첩이 아니라 파일 앱으로 간다. 공유 창의 '이미지 저장'을 쓴다 */
+      const files = [new File([shareBlob], 'today-giun.png', { type: 'image/png' })]; if (!navigator.canShare?.({ files })) return;
+      e.preventDefault(); try { await navigator.share({ files }); } catch (err) { if (err?.name !== 'AbortError') tip('이미지를 길게 눌러 ‘사진 앱에 저장’을 골라주세요.'); }
+    }
+  });
+  /* 친구에게 보내기. 카카오 디벨로퍼스의 JavaScript 키를 넣으면 카톡 친구 고르는 창이 바로 열린다 (방법은 BACKLOG.md).
+     키가 없으면 휴대폰의 공유 창을 열고, 그것도 없으면 링크를 복사한다 */
+  const KAKAO_KEY = '', SITE = new URL('./', location.href.split('#')[0]).href; let sent = null;
+  const kakaoReady = !KAKAO_KEY || window.claude ? null : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js'; s.integrity = 'sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj'; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = no; document.head.append(s); }).then(() => { if (!Kakao.isInitialized()) Kakao.init(KAKAO_KEY); $('#shareSend').textContent = '카톡으로 공유'; return true; }).catch(() => false);
+  $('#shareSend').hidden = !!window.claude;
+  $('#shareSend').addEventListener('click', async () => {
+    if (!sent) return; const title = `나는 ${T.type[sent.k].full}, 오늘 ${sent.total}점!`, text = `${title}\n“${sent.title}”\n너도 생일만 넣고 뽑아봐`, link = { mobileWebUrl: SITE, webUrl: SITE };
+    if (kakaoReady && window.Kakao?.isInitialized?.()) try { Kakao.Share.sendDefault({ objectType: 'feed', content: { title, description: `“${sent.title}” 너도 생일만 넣고 뽑아봐`, imageUrl: SITE + 'og.jpg?v=1', link }, buttons: [{ title: '나도 뽑기', link }] }); return; } catch (e) { /* 아래 방법으로 */ }
+    if (navigator.share) try { await navigator.share({ text, url: SITE }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(`${text}\n${SITE}`); tip('링크를 복사했어요! 카톡 채팅방에 붙여넣어 주세요.'); } catch (e) { tip(`이 주소를 복사해서 보내주세요. ${SITE}`); }
   });
   const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-  async function share() {
-    const k = chart.day.s, me = T.type[k]; try { await Promise.all([document.fonts.load('88px "Bagel Fat One"', day.title + '점오늘기운0123456789'), document.fonts.load('600 38px "Pretendard Variable"', day.body + me.full)]); } catch (e) { /* 기본 글꼴로 그린다 */ }
+  const cardOf = (k, total, y, m, d) => { const t = T.day[Saju.sipsin(k, Saju.dayPillar(y, m, d).s)]; return { k, total, y, m, d, level: Fortune.level(total), title: t.t, body: t.b, name: '' }; };
+  const share = () => shareCard({ ...cardOf(chart.day.s, day.total, today.y, today.m, today.d), name: profile.name });
+  /* 다른 브라우저로 넘기는 주소. 캐릭터 번호, 점수, 날짜만 담고 이름과 생일은 넣지 않는다 */
+  const cardURL = c => `${SITE}#card=${c.k}.${c.total}.${c.y * 10000 + c.m * 100 + c.d}`;
+  function cardFrom(hash) { const m = /^#card=(\d)\.(\d\d)\.(20\d\d)(\d\d)(\d\d)$/.exec(hash); if (!m) return null; const [k, v, y, mo, d] = m.slice(1).map(Number); return v >= 15 && Saju.valid(y, mo, d) ? cardOf(k, v, y, mo, d) : null; }
+  async function shareCard(card) {
+    sent = card;
+    const k = card.k, me = T.type[k]; try { await Promise.all([document.fonts.load('88px "Bagel Fat One"', card.title + '점오늘기운0123456789'), document.fonts.load('600 38px "Pretendard Variable"', card.body + me.full)]); } catch (e) { /* 기본 글꼴로 그린다 */ }
     const css = getComputedStyle(document.documentElement), fat = css.getPropertyValue('--fat'), sans = css.getPropertyValue('--sans'), c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
-    x.fillStyle = BG[k]; x.fillRect(0, 0, 1080, 1350); x.fillStyle = 'rgba(34,29,43,.13)'; x.beginPath(); x.ellipse(540, 1022, 210, 20, 0, 0, 7); x.fill(); x.drawImage(await loadImg(pic(k, day.level)), 190, 330, 700, 700);
-    x.fillStyle = '#221d2b'; x.textAlign = 'center'; x.font = `700 38px ${sans}`; x.fillText(`${profile.name ? profile.name + '님은 ' : '나는 '}${me.full}`, 540, 130);
-    let z = 104; do { x.font = `${z}px ${fat}`; z -= 4; } while (x.measureText(day.title).width > 960 && z > 48); x.fillText(day.title, 540, 262);
-    x.save(); x.translate(868, 420); x.rotate(.17); x.beginPath(); for (let i = 0; i <= 160; i++) { const a = i / 160 * 6.28319, r = 122 + 9 * Math.cos(a * 16); x.lineTo(r * Math.cos(a), r * Math.sin(a)); } x.fill(); x.fillStyle = '#fff'; x.font = `112px ${fat}`; x.fillText(day.total, 0, 28); x.font = `34px ${fat}`; x.fillText('점', 0, 74); x.restore();
-    x.font = `600 40px ${sans}`; const words = day.body.split(' '), lines = ['']; for (const w of words) { const n = lines.length - 1; if (x.measureText(lines[n] + ' ' + w).width > 860) lines.push(w); else lines[n] = (lines[n] + ' ' + w).trim(); } lines.forEach((l, i) => x.fillText(l, 540, 1126 + i * 58));
-    x.font = `34px ${fat}`; x.fillText(`오늘기운  ${today.y}.${today.m}.${today.d}`, 540, 1296);
-    const blob = await new Promise(r => c.toBlob(r, 'image/png')); if (!blob) return; if (shareURL) URL.revokeObjectURL(shareURL); shareURL = URL.createObjectURL(blob); $('#shareImg').src = shareURL; $('#shareSave').href = shareURL; shareBlob = blob; $('#share').showModal();
+    x.fillStyle = BG[k]; x.fillRect(0, 0, 1080, 1350); x.fillStyle = 'rgba(34,29,43,.13)'; x.beginPath(); x.ellipse(540, 1022, 210, 20, 0, 0, 7); x.fill(); x.drawImage(await loadImg(pic(k, card.level)), 190, 330, 700, 700);
+    x.fillStyle = '#221d2b'; x.textAlign = 'center'; x.font = `700 38px ${sans}`; x.fillText(`${card.name ? card.name + '님은 ' : '나는 '}${me.full}`, 540, 130);
+    let z = 104; do { x.font = `${z}px ${fat}`; z -= 4; } while (x.measureText(card.title).width > 960 && z > 48); x.fillText(card.title, 540, 262);
+    x.save(); x.translate(868, 420); x.rotate(.17); x.beginPath(); for (let i = 0; i <= 160; i++) { const a = i / 160 * 6.28319, r = 122 + 9 * Math.cos(a * 16); x.lineTo(r * Math.cos(a), r * Math.sin(a)); } x.fill(); x.fillStyle = '#fff'; x.font = `112px ${fat}`; x.fillText(card.total, 0, 28); x.font = `34px ${fat}`; x.fillText('점', 0, 74); x.restore();
+    x.font = `600 40px ${sans}`; const words = card.body.split(' '), lines = ['']; for (const w of words) { const n = lines.length - 1; if (x.measureText(lines[n] + ' ' + w).width > 860) lines.push(w); else lines[n] = (lines[n] + ' ' + w).trim(); } lines.forEach((l, i) => x.fillText(l, 540, 1126 + i * 58));
+    x.font = `34px ${fat}`; x.fillText(`오늘기운  ${card.y}.${card.m}.${card.d}`, 540, 1296);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png')); if (!blob) return; if (shareURL) URL.revokeObjectURL(shareURL); shareURL = URL.createObjectURL(blob); shareBlob = blob;
+    /* 길게 눌러 저장하려면 blob 주소가 아니라 그림 자체가 들어 있어야 한다 */
+    const save = $('#shareSave'); $('#shareImg').src = INAPP ? c.toDataURL('image/png') : shareURL; save.href = shareURL;
+    if (!window.claude) {
+      save.hidden = INAPP && !KAKAO; if (KAKAO) { save.removeAttribute('download'); save.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(cardURL(card)); save.textContent = '브라우저에서 저장'; }
+      tip(KAKAO ? '카톡 안에서는 저장이 막혀 있어요. 브라우저가 열리면 한 번만 더 눌러주세요.' : INAPP ? '이미지를 길게 눌러 저장해 주세요. 안 되면 메뉴에서 ‘다른 브라우저로 열기’를 눌러주세요.' : '저장이 안 되면 이미지를 길게 눌러보세요.');
+    }
+    if (!$('#share').open) $('#share').showModal();
   }
   $('#shareClose').onclick = () => $('#share').close();
   $('#share').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
@@ -245,8 +279,11 @@
   $('#result').addEventListener('click', act); log.addEventListener('click', act);
 
   /* ---------- 시작, 뒤로 가기, 자정 ---------- */
-  function route() { if (location.hash === '#result' && profile) { if ($('#result').hidden) load(false); } else openForm(); }
-  addEventListener('popstate', route);
+  function route() {
+    const card = cardFrom(location.hash); if (card) { history.replaceState(null, '', location.pathname); openForm(); shareCard(card); return; }
+    if (location.hash === '#result' && profile) { if ($('#result').hidden) load(false); } else openForm();
+  }
+  addEventListener('popstate', route); addEventListener('hashchange', () => { if (cardFrom(location.hash)) route(); });
   document.addEventListener('visibilitychange', () => { const t = now(); if (!document.hidden && t.d !== today.d && !$('#result').hidden) load(false); });
   route();
 }
